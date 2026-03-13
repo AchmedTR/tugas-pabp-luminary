@@ -6,11 +6,13 @@ type ApiProduct = {
   price: number;
   image: string;
   category: string;
+  description: string;
+  stock: number;
 };
 
 export default async function ProductsPage() {
   // Fetch data dari API di sisi server (SSR)
-  const res = await fetch('https://fakestoreapi.com/products', {
+  const res = await fetch('http://localhost:3000/api/products', {
     cache: 'no-store'
   });
   const apiProducts: ApiProduct[] = await res.json();

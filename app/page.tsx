@@ -3,7 +3,6 @@ import Link from 'next/link';
 export default function Home() {
   return (
     <main>
-      {/* Hero Section Full Screen */}
       <div style={{
         position: 'relative',
         height: '90vh',
@@ -17,13 +16,11 @@ export default function Home() {
         justifyContent: 'center',
         textAlign: 'center'
       }}>
-        {/* Overlay gelap */}
         <div style={{
           position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, 
           backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1
         }}></div>
 
-        {/* Teks Hero Fashion/Lifestyle */}
         <div style={{ position: 'relative', zIndex: 2, color: 'white' }}>
           <h1 style={{ 
             fontSize: '6vw', fontWeight: 900, lineHeight: '1', 
@@ -38,9 +35,15 @@ export default function Home() {
             Modern Lifestyle & Apparel
           </h2>
           
-          <Link href="/products" className="btn-enter" style={{ backgroundColor: '#fff', color: '#000' }}>
-            Shop Collection
-          </Link>
+          <div style={{ display: 'flex', gap: '20px', justifyContent: 'center' }}>
+            <Link href="/products" className="btn-enter" style={{ backgroundColor: '#fff', color: '#000', padding: '15px 40px', fontWeight: 'bold', textDecoration: 'none', letterSpacing: '2px' }}>
+              Shop Collection
+            </Link>
+            <Link href="/login" className="btn-enter" style={{ backgroundColor: 'transparent', color: '#fff', border: '2px solid #fff', padding: '15px 40px', fontWeight: 'bold', textDecoration: 'none', letterSpacing: '2px' }}>
+              Login Account
+            </Link>
+          </div>
+
         </div>
       </div>
     </main>

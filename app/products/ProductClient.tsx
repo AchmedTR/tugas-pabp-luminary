@@ -7,9 +7,10 @@ type Product = {
   id: number;
   title: string;
   price: number;
-  image: string;
+  description: string;
   category: string;
-  description?: string; 
+  image: string;
+  stock: number;
 };
 
 // --- KOMPONEN ANIMASI KARTU PRODUK ---
@@ -21,9 +22,9 @@ function AnimatedProductCard({ product, isSoldOut, onClick }: { product: Product
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         setIsVisible(true);
-        observer.unobserve(entry.target); // Animasi hanya berjalan 1x saat muncul
+        observer.unobserve(entry.target); 
       }
-    }, { threshold: 0.1 }); // Memicu animasi saat 10% kartu terlihat
+    }, { threshold: 0.1 }); 
 
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
@@ -37,9 +38,8 @@ function AnimatedProductCard({ product, isSoldOut, onClick }: { product: Product
         border: '1px solid #eaeaea', 
         cursor: 'pointer', 
         position: 'relative',
-        padding: '30px', // Padding lebih besar agar kartu terasa premium
+        padding: '30px', 
         backgroundColor: '#fff',
-        // Logika Animasi:
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? 'translateY(0)' : 'translateY(50px)',
         transition: 'opacity 0.6s ease-out, transform 0.6s ease-out'
@@ -52,11 +52,10 @@ function AnimatedProductCard({ product, isSoldOut, onClick }: { product: Product
         </div>
       )}
       
-      {/* LAZY LOADING & UKURAN GAMBAR LEBIH BESAR */}
       <img 
         src={product.image} 
         alt={product.title} 
-        loading="lazy" // <--- Fitur Lazy Loading HTML5
+        loading="lazy" 
         style={{ width: '100%', height: '220px', objectFit: 'contain', marginBottom: '20px' }} 
       />
       <p style={{ fontSize: '12px', color: '#999', textTransform: 'uppercase', letterSpacing: '2px' }}>{product.category}</p>
@@ -74,7 +73,7 @@ export default function ProductClient({ initialProducts, categories }: { initial
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quantityToAdd, setQuantityToAdd] = useState(1);
 
-  const { addToCart, getStock } = useCart();
+  const { addToCart } = useCart(); // <--- getStock dihapus karena kita pakai stock asli
 
   const filteredAndSortedProducts = useMemo(() => {
     let result = [...initialProducts];
@@ -112,13 +111,12 @@ export default function ProductClient({ initialProducts, categories }: { initial
       {filteredAndSortedProducts.length === 0 ? (
         <p style={{ textAlign: 'center', marginTop: '50px', fontSize: '18px', color: '#666' }}>No items were found.</p>
       ) : (
-        /* GRID 3 KOLOM: Menggunakan minmax 320px agar idealnya menampung persis 3 kartu di layar desktop */
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '30px' }}>
           {filteredAndSortedProducts.map((product) => (
             <AnimatedProductCard 
               key={product.id} 
               product={product} 
-              isSoldOut={getStock(product.id) <= 0} 
+              isSoldOut={product.stock <= 0} // <--- Menggunakan stock asli dari database
               onClick={() => openModal(product)} 
             />
           ))}
@@ -131,7 +129,7 @@ export default function ProductClient({ initialProducts, categories }: { initial
           <div style={{ backgroundColor: 'white', padding: '40px', borderRadius: '12px', maxWidth: '800px', width: '100%', display: 'flex', gap: '40px', position: 'relative', flexDirection: 'row', flexWrap: 'wrap', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setSelectedProduct(null)} style={{ position: 'absolute', top: '15px', right: '20px', background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', fontWeight: 'bold', color: '#333' }}>✕</button>
             <div style={{ flex: '1', minWidth: '250px', display: 'flex', justifyContent: 'center', position: 'relative' }}>
-               {getStock(selectedProduct.id) <= 0 && (
+               {selectedProduct.stock <= 0 && (
                   <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 10 }}>
                     <span style={{ border: '4px solid #000', color: '#000', padding: '10px 20px', fontSize: '24px', fontWeight: '900', transform: 'rotate(-15deg)', letterSpacing: '3px' }}>SOLD OUT</span>
                   </div>
@@ -143,31 +141,33 @@ export default function ProductClient({ initialProducts, categories }: { initial
               <h2 style={{ fontSize: '24px', marginBottom: '15px', lineHeight: '1.2' }}>{selectedProduct.title}</h2>
               <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '20px' }}>
                 <p style={{ fontSize: '28px', fontWeight: 'bold', color: '#000' }}>${selectedProduct.price}</p>
-                <span style={{ fontSize: '12px', fontWeight: 'bold', padding: '5px 10px', backgroundColor: '#f0f0f0', borderRadius: '20px', color: getStock(selectedProduct.id) > 0 ? 'green' : 'red' }}>
-                  {getStock(selectedProduct.id) > 0 ? `Stock: ${getStock(selectedProduct.id)} left` : "Out of Stock"}
+                <span style={{ fontSize: '12px', fontWeight: 'bold', padding: '5px 10px', backgroundColor: '#f0f0f0', borderRadius: '20px', color: selectedProduct.stock > 0 ? 'green' : 'red' }}>
+                  {/* TAMPILKAN STOK ASLI DARI DATABASE */}
+                  {selectedProduct.stock > 0 ? `Stock: ${selectedProduct.stock} left` : "Out of Stock"}
                 </span>
               </div>
               <p style={{ fontSize: '14px', color: '#555', lineHeight: '1.6', marginBottom: '30px' }}>{selectedProduct.description ? selectedProduct.description : "No description available for this item."}</p>
               
               <div style={{ display: 'flex', gap: '15px' }}>
-                {getStock(selectedProduct.id) > 0 && (
+                {selectedProduct.stock > 0 && (
                   <div style={{ display: 'flex', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
                     <button onClick={() => setQuantityToAdd(Math.max(1, quantityToAdd - 1))} style={{ padding: '0 15px', background: '#f9f9f9', border: 'none', cursor: 'pointer', fontSize: '20px', fontWeight: 'bold' }}>-</button>
                     <div style={{ padding: '0 20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '16px', borderLeft: '1px solid #ccc', borderRight: '1px solid #ccc' }}>
                       {quantityToAdd}
                     </div>
-                    <button onClick={() => setQuantityToAdd(Math.min(getStock(selectedProduct.id), quantityToAdd + 1))} style={{ padding: '0 15px', background: '#f9f9f9', border: 'none', cursor: 'pointer', fontSize: '20px', fontWeight: 'bold' }}>+</button>
+                    {/* BATASI TOMBOL + SESUAI STOK ASLI */}
+                    <button onClick={() => setQuantityToAdd(Math.min(selectedProduct.stock, quantityToAdd + 1))} style={{ padding: '0 15px', background: '#f9f9f9', border: 'none', cursor: 'pointer', fontSize: '20px', fontWeight: 'bold' }}>+</button>
                   </div>
                 )}
                 <button 
                   onClick={() => {
                     addToCart(selectedProduct, quantityToAdd); 
-                    if (getStock(selectedProduct.id) > 0) alert(`${quantityToAdd} Item(s) added to cart successfully!`);
+                    if (selectedProduct.stock > 0) alert(`${quantityToAdd} Item(s) added to cart successfully!`);
                     setSelectedProduct(null);
                   }}
-                  disabled={getStock(selectedProduct.id) <= 0}
-                  style={{ flex: 1, padding: '15px', backgroundColor: getStock(selectedProduct.id) > 0 ? '#000' : '#ccc', color: '#fff', border: 'none', fontWeight: 'bold', cursor: getStock(selectedProduct.id) > 0 ? 'pointer' : 'not-allowed', letterSpacing: '1px' }}>
-                  {getStock(selectedProduct.id) > 0 ? "ADD TO CART" : "SOLD OUT"}
+                  disabled={selectedProduct.stock <= 0}
+                  style={{ flex: 1, padding: '15px', backgroundColor: selectedProduct.stock > 0 ? '#000' : '#ccc', color: '#fff', border: 'none', fontWeight: 'bold', cursor: selectedProduct.stock > 0 ? 'pointer' : 'not-allowed', letterSpacing: '1px' }}>
+                  {selectedProduct.stock > 0 ? "ADD TO CART" : "SOLD OUT"}
                 </button>
               </div>
             </div>

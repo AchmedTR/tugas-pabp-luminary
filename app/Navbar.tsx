@@ -2,40 +2,101 @@
 
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation'; 
 import { useCart } from './CartContext';
 
 export default function Navbar() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userName, setUserName] = useState('');
+
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { cartCount, cartTotal, cart, removeFromCart, updateQuantity, checkout } = useCart();
   const [isCartOpen, setIsCartOpen] = useState(false);
+  
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (isSearchOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
+    setIsSearchOpen(false);
+    setIsCartOpen(false);
+
+    const token = localStorage.getItem('token');
+    if (token) {
+      setIsLoggedIn(true);
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        
+        const nameFromEmail = payload.email ? payload.email.split('@')[0] : 'Member';
+        
+        setUserName(payload.name || nameFromEmail);
+      } catch (e) {
+        setUserName('Customer');
+      }
+    } else {
+      setIsLoggedIn(false);
+      setUserName('');
     }
-  }, [isSearchOpen]);
+  }, [pathname]); 
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim() !== '') {
-      setIsSearchOpen(false);
       router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
     }
   };
 
   const handleTagClick = (tag: string) => {
-    setIsSearchOpen(false);
     router.push(`/search?q=${encodeURIComponent(tag)}`);
   };
+
+  const handleCheckout = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert("Akses ditolak! Silakan Login terlebih dahulu untuk melakukan Checkout.");
+      setIsCartOpen(false);
+      router.push('/login');
+      return;
+    }
+
+    if (cart.length === 0) return;
+
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cart, total: cartTotal })
+      });
+
+      if (!res.ok) throw new Error('Checkout gagal');
+
+      checkout();
+      alert("Checkout Berhasil! Stok barang telah otomatis dikurangi dan pendapatan dicatat.");
+      setIsCartOpen(false);
+      window.location.reload(); 
+    } catch (error) {
+      alert("Terjadi kesalahan saat checkout");
+    }
+  };
+
+  const handleCustomerLogout = () => {
+    localStorage.removeItem('token');
+    setIsLoggedIn(false);
+    setUserName('');
+    alert("Anda telah berhasil Logout.");
+    router.push('/');
+  };
+
+  if (pathname.startsWith('/admin')) {
+    return null; 
+  }
 
   return (
     <>
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 40px', backgroundColor: '#ffffff', borderBottom: '1px solid #eaeaea', position: 'sticky', top: 0, zIndex: 10000 }}>
+        
         <div style={{ display: 'flex', gap: '40px', alignItems: 'center' }}>
           <Link href="/" style={{ textDecoration: 'none', color: '#000', fontWeight: 'bold', letterSpacing: '2px' }}>HOME</Link>
           <Link href="/products" style={{ textDecoration: 'none', color: '#000', fontWeight: 'bold', letterSpacing: '2px' }}>SHOP</Link>
@@ -46,17 +107,30 @@ export default function Navbar() {
           </button>
         </div>
 
-        <button onClick={() => setIsCartOpen(true)} style={{ background: 'none', border: 'none', color: '#000', fontWeight: '900', fontSize: '14px', cursor: 'pointer', letterSpacing: '2px' }}>
-          CART ({cartCount})
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '30px' }}>
+          
+          {isLoggedIn ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+              <span style={{ fontSize: '14px', fontWeight: 'bold', letterSpacing: '2px', textTransform: 'uppercase' }}>
+                👤 HI, {userName}
+              </span>
+              <button onClick={handleCustomerLogout} style={{ background: 'none', border: 'none', color: 'red', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', letterSpacing: '1px' }}>
+                LOGOUT
+              </button>
+            </div>
+          ) : (
+            <Link href="/login" style={{ textDecoration: 'none', color: '#000', fontWeight: 'bold', letterSpacing: '2px', fontSize: '14px' }}>LOGIN</Link>
+          )}
+
+          <button onClick={() => setIsCartOpen(true)} style={{ background: 'none', border: 'none', color: '#000', fontWeight: '900', fontSize: '14px', cursor: 'pointer', letterSpacing: '2px' }}>
+            CART ({cartCount})
+          </button>
+        </div>
 
         <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: 'white', padding: '40px 10%', borderBottom: '1px solid #eaeaea', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', cursor: 'default', opacity: isSearchOpen ? 1 : 0, visibility: isSearchOpen ? 'visible' : 'hidden', transform: isSearchOpen ? 'translateY(0)' : 'translateY(-20px)', transition: 'all 0.3s ease-in-out', zIndex: -1 }}>
           <div style={{ maxWidth: '1000px', margin: '0 auto', position: 'relative' }}>
             <form onSubmit={handleSearchSubmit} style={{ position: 'relative' }}>
               <input ref={searchInputRef} type="text" placeholder="Enter keyword(s)." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ width: '100%', padding: '15px 0', fontSize: '20px', border: 'none', borderBottom: '2px solid #000', outline: 'none' }} />
-              <button type="submit" style={{ position: 'absolute', right: '0', bottom: '15px', background: 'none', border: 'none', cursor: 'pointer', color: '#000' }}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              </button>
             </form>
             <div style={{ display: 'flex', gap: '20px', color: '#666', fontSize: '14px', marginTop: '20px' }}>
               <span style={{ cursor: 'pointer' }} onClick={() => handleTagClick('clothing')}>#Clothing</span>
@@ -83,16 +157,13 @@ export default function Navbar() {
                 <div style={{ flex: 1 }}>
                   <h4 style={{ fontSize: '13px', marginBottom: '5px' }}>{item.title}</h4>
                   <p style={{ fontSize: '15px', fontWeight: 'bold' }}>${item.price}</p>
-                  
-                  {/* KONTROL JUMLAH BARANG DI CART */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
-                    <button onClick={() => updateQuantity(item.id, item.quantity - 1)} style={{ width: '25px', height: '25px', display: 'flex', justifyContent: 'center', alignItems: 'center', border: '1px solid #ccc', background: '#fff', cursor: 'pointer', fontWeight: 'bold' }}>-</button>
-                    <span style={{ fontSize: '14px', fontWeight: 'bold', minWidth: '20px', textAlign: 'center' }}>{item.quantity}</span>
-                    <button onClick={() => updateQuantity(item.id, item.quantity + 1)} style={{ width: '25px', height: '25px', display: 'flex', justifyContent: 'center', alignItems: 'center', border: '1px solid #ccc', background: '#fff', cursor: 'pointer', fontWeight: 'bold' }}>+</button>
+                    <button onClick={() => updateQuantity(item.id, item.quantity - 1)} style={{ width: '25px', height: '25px', border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}>-</button>
+                    <span style={{ fontSize: '14px', fontWeight: 'bold' }}>{item.quantity}</span>
+                    <button onClick={() => updateQuantity(item.id, item.quantity + 1)} style={{ width: '25px', height: '25px', border: '1px solid #ccc', background: '#fff', cursor: 'pointer' }}>+</button>
                   </div>
-
                 </div>
-                <button onClick={() => removeFromCart(item.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontWeight: 'bold', fontSize: '20px', alignSelf: 'flex-start' }}>✕</button>
+                <button onClick={() => removeFromCart(item.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontSize: '20px' }}>✕</button>
               </div>
             ))}
           </div>
@@ -101,13 +172,7 @@ export default function Navbar() {
         {cart.length > 0 && (
           <div style={{ marginTop: '30px', borderTop: '1px solid #eee', paddingTop: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: '900', marginBottom: '20px' }}><span>TOTAL</span><span>${cartTotal.toFixed(2)}</span></div>
-            <button 
-              onClick={() => {
-                checkout();
-                alert("Checkout Successful! Thank you for your purchase.");
-                setIsCartOpen(false);
-              }}
-              style={{ width: '100%', backgroundColor: '#000', color: '#fff', padding: '15px', fontWeight: 'bold', border: 'none', cursor: 'pointer', letterSpacing: '1px' }}>CHECKOUT</button>
+            <button onClick={handleCheckout} style={{ width: '100%', backgroundColor: '#000', color: '#fff', padding: '15px', fontWeight: 'bold', border: 'none', cursor: 'pointer' }}>CHECKOUT</button>
           </div>
         )}
       </div>
